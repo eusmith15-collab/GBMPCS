@@ -64,7 +64,11 @@ function toDoc(c,r){const o={};FLD[c].forEach(k=>{if(r[k]!==null&&r[k]!==undefin
  return o}
 const mine=(c,r)=>!me||me.role!=='member'||(c==='members'?r.id===me.id:c==='settings'?true:r.mid===me.id);
 async function put(c,o){const i=S[c].findIndex(x=>x.id===o.id);i<0?S[c].push(o):S[c][i]=o;if(!sb||!me)return true;
- try{const r=await sb.from(c).upsert(toRow(c,o));if(r.error)throw r.error;return true}
+ try{let r;
+  if(me.role==='reviewer'){if(c!=='members')throw new Error('The Reviewer cannot change this record');const q=toRow(c,o);
+   r=await sb.from('members').update({clr_status:q.clr_status,clr_date:q.clr_date,clr_note:q.clr_note,clr_decided:q.clr_decided}).eq('id',o.id)}
+  else r=await sb.from(c).upsert(toRow(c,o));
+  if(r.error)throw r.error;return true}
  catch(e){toast('Could not save. '+(e&&e.message?e.message:'Check your connection.'));try{await pull();render(true)}catch(x){}return false}}
 async function pull(){const n={};
  for(const c of COLS){n[c]=[];
