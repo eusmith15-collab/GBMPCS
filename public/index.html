@@ -111,7 +111,7 @@ async function login(){if(lockLeft()>0){render(true);return false}
  if(r.error){if(/fetch|network|failed to/i.test(r.error.message||''))return toast('Could not reach the server. Check your internet connection.'),false;
   return fail(who==='member'?'Member number or password is not correct':who==='admin'?'Wrong administrator password':'Wrong reviewer password')}
  return enter(who)}
-const loginV=()=>`<div class="lg"><div class="lc">${logo}<h1>${NAME}</h1><p class="mut">Sign in to manage savings, loans and payments.</p>${sb?'':'<p class="bad">This copy is not connected to its database yet. Set SUPABASE_URL and SUPABASE_ANON_KEY where the site is built (see README).</p>'}<form onsubmit="login();return false"><label for="who">Sign in as</label><select id="who" onchange="$('#mnw').style.display=this.value==='member'?'':'none';$('#fpw').style.display=this.value==='reviewer'?'':'none'"><option value="member">Member</option><option value="admin">Administrator</option><option value="reviewer">Reviewer</option></select><div id="mnw"><label for="lu">Member number</label><input id="lu" placeholder="GB-0001" autocomplete="username"></div><label for="lp">Password</label><input id="lp" type="password" autocomplete="current-password"><p><button class="btn" style="width:100%">Sign in</button></p></form><p id="fpw" style="display:none;text-align:center;margin:4px 0 0"><button type="button" class="btn g s" onclick="fp=1;render(true)">Reviewer forgot password?</button></p></div></div>`;
+const loginV=()=>`<div class="lg"><div class="lc">${logo}<h1>${NAME}</h1><p class="mut">Sign in to manage savings, loans and payments.</p>${sb?'':'<p class="bad">This copy is not connected to its database yet. Set SUPABASE_URL and SUPABASE_ANON_KEY where the site is built (see README).</p>'}<form onsubmit="login();return false"><label for="who">Sign in as</label><select id="who" onchange="$('#mnw').style.display=this.value==='member'?'':'none';$('#fpw').style.display=this.value==='reviewer'?'':'none'"><option value="member">Member</option><option value="admin">Administrator</option><option value="reviewer">Reviewer</option></select><div id="mnw"><label for="lu">Member number</label><input id="lu" placeholder="GB-0001" autocomplete="username"></div><label for="lp">Password</label><input id="lp" type="password" autocomplete="new-password"><p><button class="btn" style="width:100%">Sign in</button></p></form><p id="fpw" style="display:none;text-align:center;margin:4px 0 0"><button type="button" class="btn g s" onclick="fp=1;render(true)">Reviewer forgot password?</button></p></div></div>`;
 
 /* dashboard */
 function dash(){const T=S.tx.filter(x=>!rng.t||x.date<=rng.t),hs=h=>T.filter(x=>x.head===h).reduce((a,x)=>a+sg(x),0);
@@ -327,9 +327,11 @@ const lsg=k=>{try{return +localStorage.getItem(k)||0}catch(e){return 0}},lss=(k,
 let lockMem=0,failMem=0;
 const lockLeft=()=>Math.max(0,Math.max(lockMem,lsg('gblock'))-Date.now());
 const okLogin=()=>{failMem=0;lss('gbfail',0)};
+/* browsers can refill a saved password a moment after the page changes, so clear it again a few times */
+const wipePw=()=>{[0,100,300,700].forEach(ms=>setTimeout(()=>{const e=$('#lp');if(e)e.value=''},ms))};
 function fail(msg){const n=Math.max(failMem,lsg('gbfail'))+1;failMem=n;lss('gbfail',n);
  if(n>=3){failMem=0;lss('gbfail',0);lockMem=Date.now()+LOCK_MS;lss('gblock',lockMem);render(true);return false}
- const e=$('#lp');if(e){e.value='';e.focus()}
+ const e=$('#lp');if(e){e.value='';e.focus()}wipePw();
  toast(msg+'. '+(3-n)+' attempt'+(3-n===1?'':'s')+' left before the application locks.');return false}
 const lockV=()=>`<div class="lg"><div class="lc">${logo}<h1>Application locked</h1><p>Three wrong sign-in attempts were made, so the application has shut down on this device. Try again in <b id="lt">${fmtT(Math.ceil(lockLeft()/1000))}</b>.</p></div></div>`;
 setInterval(()=>{if(me)return;const e=$('#lt');if(lockLeft()>0){if(e)e.textContent=fmtT(Math.ceil(lockLeft()/1000))}else if(e)render(true)},1000);
@@ -477,7 +479,7 @@ async function clearAll(){const pw=($('#ca')?$('#ca').value:'').trim(),e=$('#ca'
  wipe=0;['members','tx','loans','pay','lreq','wreq'].forEach(c=>S[c]=[]);render(true);toast('All entries cleared')}
 const V={dash,members,post,loans,apay,set,me:()=>meV()+pwP(),mpay,hist,lreq:lreqA,mloan:mloanV,arch:archA,clr:clrV,code:codeV,adm:admV,wreq:wreqA,mwd:mwdV};
 function render(f){const a=document.activeElement;if(!f&&a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)&&a.closest('#app'))return;
- const app=$('#app');if(!me){app.innerHTML=lockLeft()>0?lockV():(fp?fpV():loginV());return}
+ const app=$('#app');if(!me){app.innerHTML=lockLeft()>0?lockV():(fp?fpV():loginV());wipePw();return}
  if(me.must){app.innerHTML=mustV();return}
  const pend=S.pay.filter(x=>x.status==='pending').length;
  const T=me.role==='admin'?[['dash','Dashboard'],['members','Members'],['post','Transactions'],['loans','Loans'],['lreq','Loan requests'+(S.lreq.some(x=>x.status==='pending')?' ('+S.lreq.filter(x=>x.status==='pending').length+')':'')],['wreq','Withdrawal requests'+(S.wreq.some(x=>x.status==='pending')?' ('+S.wreq.filter(x=>x.status==='pending').length+')':'')],['apay','Payments'+(pend?' ('+pend+')':'')],['arch','Archive'+(S.members.some(m=>m.arch)?' ('+S.members.filter(m=>m.arch).length+')':'')],['set','Settings']]:me.role==='reviewer'?[['clr','Clearance requests'],['code','Clear-all password'],['adm','Administrator password']]:[['me','My account'],['mloan','Request a loan'],['mwd','Withdrawal'],['mpay','Make payment'],['hist','History']];
